@@ -12,11 +12,15 @@ if (!(Test-Path $PendingFile))
 Connect-MgGraph `
     -Scopes `
     "DeviceManagementManagedDevices.ReadWrite.All",
+    "DeviceManagementServiceConfig.ReadWrite.All",
     "Directory.Read.All",
     "User.Read.All" `
     -NoWelcome
 
 $PendingDevices = Import-Csv $PendingFile
+$AutopilotDevices = Get-MgDeviceManagementWindowsAutopilotDeviceIdentity `
+    -All `
+    -ErrorAction Stop
 
 $Today = Get-Date
 
@@ -40,52 +44,110 @@ foreach ($Pending in $PendingDevices)
         continue
     }
 
-    try
+    $ManagedDeviceId = $null
+    $AutopilotDevice = $null
+
+    if ($Pending.DeviceType -eq "Autopilot")
     {
-        $Device = Get-MgDeviceManagementManagedDevice `
-            -ManagedDeviceId $Pending.DeviceId `
-            -ErrorAction Stop
+        $AutopilotDevice = $AutopilotDevices |
+        Where-Object {
+            $_.Id -eq $Pending.DeviceId
+        } |
+        Select-Object -First 1
 
-        $UPN = $Device.UserPrincipalName
+        if (!$AutopilotDevice)
+        {
+            Write-Warning "Appareil Autopilot introuvable : $($Pending.DeviceName)"
+            continue
+        }
 
-        $StillEligible = $false
+        $UPN = $AutopilotDevice.UserPrincipalName
+        $DeviceName = $AutopilotDevice.DisplayName
 
+        if ([string]::IsNullOrWhiteSpace($DeviceName))
+        {
+            $DeviceName = $AutopilotDevice.ResourceName
+        }
+
+        if ([string]::IsNullOrWhiteSpace($DeviceName))
+        {
+            $DeviceName = $AutopilotDevice.SerialNumber
+        }
+
+        $LastSync = $AutopilotDevice.LastContactedDateTime
+        $MatchingAutopilotDevices = @($AutopilotDevice)
+    }
+    else
+    {
         try
         {
-            if (![string]::IsNullOrWhiteSpace($UPN))
-            {
-                $User = Get-MgUser `
-                    -UserId $UPN `
-                    -Property AccountEnabled
+            $Device = Get-MgDeviceManagementManagedDevice `
+                -ManagedDeviceId $Pending.DeviceId `
+                -ErrorAction Stop
 
-                if ($User.AccountEnabled -eq $false)
-                {
-                    $StillEligible = $true
+            $ManagedDeviceId = $Device.Id
+            $UPN = $Device.UserPrincipalName
+            $DeviceName = $Device.DeviceName
+            $LastSync = $Device.LastSyncDateTime
+
+            $MatchingAutopilotDevices = @(
+                $AutopilotDevices | Where-Object {
+                    ($_.ManagedDeviceId -eq $Device.Id) -or
+                    (
+                        ![string]::IsNullOrWhiteSpace($Device.AzureAdDeviceId) -and
+                        $_.AzureActiveDirectoryDeviceId -eq $Device.AzureAdDeviceId
+                    ) -or
+                    (
+                        ![string]::IsNullOrWhiteSpace($Device.SerialNumber) -and
+                        $_.SerialNumber -eq $Device.SerialNumber
+                    )
                 }
-            }
-            else
+            )
+        }
+        catch
+        {
+            Write-Warning "Appareil introuvable : $($Pending.DeviceName)"
+            continue
+        }
+    }
+
+    $StillEligible = $false
+
+    try
+    {
+        if (![string]::IsNullOrWhiteSpace($UPN))
+        {
+            $User = Get-MgUser `
+                -UserId $UPN `
+                -Property AccountEnabled
+
+            if ($User.AccountEnabled -eq $false)
             {
                 $StillEligible = $true
             }
         }
-        catch
+        else
         {
             $StillEligible = $true
-        }
-
-        if ($StillEligible)
-        {
-            $ToDelete += [PSCustomObject]@{
-                DeviceId      = $Device.Id
-                DeviceName    = $Device.DeviceName
-                UserPrincipal = $UPN
-                LastSync      = $Device.LastSyncDateTime
-            }
         }
     }
     catch
     {
-        Write-Warning "Appareil introuvable : $($Pending.DeviceName)"
+        $StillEligible = $true
+    }
+
+    if ($StillEligible)
+    {
+        $ToDelete += [PSCustomObject]@{
+            DeviceType           = if ($Pending.DeviceType -eq "Autopilot") { "Autopilot" } else { "Intune" }
+            DeviceId             = $Pending.DeviceId
+            ManagedDeviceId      = $ManagedDeviceId
+            DeviceName           = $DeviceName
+            UserPrincipal        = $UPN
+            LastSync             = $LastSync
+            AutopilotDeviceIds   = @($MatchingAutopilotDevices | ForEach-Object { $_.Id })
+            AutopilotDeviceCount = $MatchingAutopilotDevices.Count
+        }
     }
 }
 
@@ -105,9 +167,11 @@ Write-Host ""
 $ToDelete |
 Sort-Object DeviceName |
 Format-Table `
+    DeviceType,
     DeviceName,
     UserPrincipal,
-    LastSync -AutoSize
+    LastSync,
+    AutopilotDeviceCount -AutoSize
 
 Write-Host ""
 Write-Host "Nombre d'appareils : $($ToDelete.Count)"
@@ -132,6 +196,14 @@ if ($FinalConfirm -ne "DELETE")
 $BackupFile = ".\DeletedDevices-$($Today.ToString('yyyyMMdd-HHmmss')).csv"
 
 $ToDelete |
+Select-Object `
+    DeviceType,
+    DeviceId,
+    ManagedDeviceId,
+    DeviceName,
+    UserPrincipal,
+    LastSync,
+    @{Name = "AutopilotDeviceIds"; Expression = { $_.AutopilotDeviceIds -join ";" }} |
 Export-Csv `
     -Path $BackupFile `
     -NoTypeInformation `
@@ -143,20 +215,52 @@ Write-Host ""
 
 foreach ($Device in $ToDelete)
 {
+    $DeviceFailed = $false
+
+    foreach ($AutopilotDeviceId in $Device.AutopilotDeviceIds)
+    {
+        try
+        {
+            Remove-MgDeviceManagementWindowsAutopilotDeviceIdentity `
+                -WindowsAutopilotDeviceIdentityId $AutopilotDeviceId `
+                -Confirm:$false `
+                -ErrorAction Stop
+        }
+        catch
+        {
+            $DeviceFailed = $true
+            Write-Warning `
+                "Erreur suppression Autopilot pour $($Device.DeviceName) (ID : $AutopilotDeviceId) : $($_.Exception.Message)"
+        }
+    }
+
     try
     {
-        Remove-MgDeviceManagementManagedDevice `
-            -ManagedDeviceId $Device.DeviceId `
-            -Confirm:$false
+        if (![string]::IsNullOrWhiteSpace($Device.ManagedDeviceId))
+        {
+            Remove-MgDeviceManagementManagedDevice `
+                -ManagedDeviceId $Device.ManagedDeviceId `
+                -Confirm:$false `
+                -ErrorAction Stop
+        }
 
-        Write-Host `
-            "[OK] $($Device.DeviceName)" `
-            -ForegroundColor Green
+        if (!$DeviceFailed)
+        {
+            Write-Host `
+                "[OK] $($Device.DeviceName) ($($Device.DeviceType))" `
+                -ForegroundColor Green
+        }
+        else
+        {
+            Write-Warning `
+                "Suppression terminée avec une erreur Autopilot : $($Device.DeviceName)"
+        }
     }
     catch
     {
+        $DeviceFailed = $true
         Write-Warning `
-            "Erreur suppression : $($Device.DeviceName)"
+            "Erreur suppression Intune : $($Device.DeviceName) : $($_.Exception.Message)"
     }
 }
 

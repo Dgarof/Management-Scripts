@@ -8,6 +8,7 @@ $ExcludedUsersFile = ".\ExcludedUsers.csv"
 Connect-MgGraph `
     -Scopes `
     "DeviceManagementManagedDevices.Read.All",
+    "DeviceManagementServiceConfig.Read.All",
     "Directory.Read.All",
     "User.Read.All" `
     -NoWelcome
@@ -30,6 +31,9 @@ Write-Host ""
 Write-Host "Récupération des appareils Intune..."
 
 $Devices = Get-MgDeviceManagementManagedDevice -All
+$AutopilotDevices = Get-MgDeviceManagementWindowsAutopilotDeviceIdentity `
+    -All `
+    -ErrorAction Stop
 
 $Results = @()
 
@@ -47,6 +51,20 @@ foreach ($Device in $Devices)
 
     $UPN = $Device.UserPrincipalName
 
+    $MatchingAutopilotDevices = @(
+        $AutopilotDevices | Where-Object {
+            ($_.ManagedDeviceId -eq $Device.Id) -or
+            (
+                ![string]::IsNullOrWhiteSpace($Device.AzureAdDeviceId) -and
+                $_.AzureActiveDirectoryDeviceId -eq $Device.AzureAdDeviceId
+            ) -or
+            (
+                ![string]::IsNullOrWhiteSpace($Device.SerialNumber) -and
+                $_.SerialNumber -eq $Device.SerialNumber
+            )
+        }
+    )
+
     $ExcludedEntry = $ExcludedUsersData |
     Where-Object {
         $_.UserPrincipalName -eq $UPN
@@ -55,13 +73,15 @@ foreach ($Device in $Devices)
     if ($ExcludedEntry)
     {
         $Results += [PSCustomObject]@{
-            DeviceId        = $Device.Id
-            DeviceName      = $Device.DeviceName
-            UserPrincipal   = $UPN
-            LastSync        = $Device.LastSyncDateTime
-            Status          = "Exclure"
-            Reason          = $ExcludedEntry.Reason
-            DetectionDate   = $Today
+            DeviceType          = "Intune"
+            DeviceId            = $Device.Id
+            DeviceName          = $Device.DeviceName
+            UserPrincipal       = $UPN
+            LastSync            = $Device.LastSyncDateTime
+            Status              = "Exclure"
+            Reason              = $ExcludedEntry.Reason
+            DetectionDate       = $Today
+            AutopilotDeviceIds  = @($MatchingAutopilotDevices | ForEach-Object { $_.Id }) -join ";"
         }
 
         continue
@@ -97,13 +117,128 @@ foreach ($Device in $Devices)
     }
 
     $Results += [PSCustomObject]@{
-        DeviceId        = $Device.Id
-        DeviceName      = $Device.DeviceName
-        UserPrincipal   = $UPN
-        LastSync        = $Device.LastSyncDateTime
-        Status          = $Status
-        Reason          = $Reason
-        DetectionDate   = $Today
+        DeviceType          = "Intune"
+        DeviceId            = $Device.Id
+        DeviceName          = $Device.DeviceName
+        UserPrincipal       = $UPN
+        LastSync            = $Device.LastSyncDateTime
+        Status              = $Status
+        Reason              = $Reason
+        DetectionDate       = $Today
+        AutopilotDeviceIds  = @($MatchingAutopilotDevices | ForEach-Object { $_.Id }) -join ";"
+    }
+}
+
+Write-Host "Vérification des appareils Autopilot non gérés..."
+
+foreach ($AutopilotDevice in $AutopilotDevices)
+{
+    $LinkedManagedDevice = $Devices |
+    Where-Object {
+        (
+            ![string]::IsNullOrWhiteSpace($AutopilotDevice.ManagedDeviceId) -and
+            $_.Id -eq $AutopilotDevice.ManagedDeviceId
+        ) -or
+        (
+            ![string]::IsNullOrWhiteSpace($AutopilotDevice.AzureActiveDirectoryDeviceId) -and
+            $_.AzureAdDeviceId -eq $AutopilotDevice.AzureActiveDirectoryDeviceId
+        ) -or
+        (
+            ![string]::IsNullOrWhiteSpace($AutopilotDevice.SerialNumber) -and
+            $_.SerialNumber -eq $AutopilotDevice.SerialNumber
+        )
+    } |
+    Select-Object -First 1
+
+    if ($LinkedManagedDevice)
+    {
+        continue
+    }
+
+    if (!$AutopilotDevice.LastContactedDateTime)
+    {
+        continue
+    }
+
+    if ($AutopilotDevice.LastContactedDateTime -gt $ThresholdDate)
+    {
+        continue
+    }
+
+    $UPN = $AutopilotDevice.UserPrincipalName
+    $DeviceName = $AutopilotDevice.DisplayName
+
+    if ([string]::IsNullOrWhiteSpace($DeviceName))
+    {
+        $DeviceName = $AutopilotDevice.ResourceName
+    }
+
+    if ([string]::IsNullOrWhiteSpace($DeviceName))
+    {
+        $DeviceName = $AutopilotDevice.SerialNumber
+    }
+
+    $ExcludedEntry = $ExcludedUsersData |
+    Where-Object {
+        $_.UserPrincipalName -eq $UPN
+    }
+
+    if ($ExcludedEntry)
+    {
+        $Results += [PSCustomObject]@{
+            DeviceType          = "Autopilot"
+            DeviceId            = $AutopilotDevice.Id
+            DeviceName          = $DeviceName
+            UserPrincipal       = $UPN
+            LastSync            = $AutopilotDevice.LastContactedDateTime
+            Status              = "Exclure"
+            Reason              = $ExcludedEntry.Reason
+            DetectionDate       = $Today
+            AutopilotDeviceIds  = $AutopilotDevice.Id
+        }
+
+        continue
+    }
+
+    $Status = "A vérifier"
+    $Reason = "Compte actif"
+
+    try
+    {
+        if (![string]::IsNullOrWhiteSpace($UPN))
+        {
+            $User = Get-MgUser `
+                -UserId $UPN `
+                -Property AccountEnabled
+
+            if ($User.AccountEnabled -eq $false)
+            {
+                $Status = "A supprimer"
+                $Reason = "Compte désactivé"
+            }
+        }
+        else
+        {
+            $Status = "A supprimer"
+            $Reason = "Aucun utilisateur"
+        }
+    }
+    catch
+    {
+        $Status = "A supprimer"
+        $Reason = "Utilisateur introuvable"
+    }
+
+    $Results += [PSCustomObject]@{
+        DeviceType          = "Autopilot"
+        DeviceId            = $AutopilotDevice.Id
+        DeviceName          = $DeviceName
+        UserPrincipal       = $UPN
+        LastSync            = $AutopilotDevice.LastContactedDateTime
+        Status              = $Status
+        Reason              = $Reason
+        DetectionDate       = $Today
+        AutopilotDeviceIds  = $AutopilotDevice.Id
     }
 }
 
