@@ -1,3 +1,41 @@
+<#
+.SYNOPSIS
+Supprime après validation les appareils inactifs listés dans PendingDeletion.csv.
+
+.DESCRIPTION
+Remove-StaleDevices.ps1 revalide les appareils dont le statut est
+"A supprimer", attend une période de grâce configurable, puis propose les
+appareils encore admissibles à l'opérateur.
+
+Le script prend une sauvegarde CSV avant toute suppression. Il exige ensuite
+une confirmation O/N puis la saisie exacte de DELETE. Il peut supprimer des
+identités Windows Autopilot et des appareils gérés Intune associés.
+
+.PARAMETER GracePeriodDays
+Nombre minimal de jours écoulés depuis DetectionDate dans PendingDeletion.csv
+avant qu'un appareil puisse être proposé à la suppression.
+La valeur par défaut est 30 jours.
+
+.EXAMPLE
+.\Remove-StaleDevices.ps1
+Applique une période de grâce de 30 jours.
+
+.EXAMPLE
+.\Remove-StaleDevices.ps1 -GracePeriodDays 60
+Applique une période de grâce de 60 jours.
+
+.NOTES
+Prérequis :
+- Module Microsoft.Graph
+- Fichier PendingDeletion.csv dans le dossier courant
+- Permissions Graph : DeviceManagementManagedDevices.ReadWrite.All,
+  DeviceManagementServiceConfig.ReadWrite.All, Directory.Read.All, User.Read.All
+- Le script doit être exécuté depuis le dossier Intune
+
+Le script est destructif. Il ne doit être exécuté qu'après validation du
+rapport d'audit et dans le respect de la politique de conservation interne.
+#>
+
 param(
     [int]$GracePeriodDays = 30
 )

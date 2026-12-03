@@ -1,3 +1,41 @@
+<#
+.SYNOPSIS
+Identifie les appareils Intune et Autopilot inactifs en mode audit uniquement.
+
+.DESCRIPTION
+Audit-StaleDevices.ps1 récupère les appareils gérés Intune et les appareils
+Windows Autopilot, puis identifie ceux dont la dernière communication est
+antérieure au seuil configuré. Le script vérifie également l'existence et
+l'état du compte utilisateur associé.
+
+Le rapport est exporté dans PendingDeletion.csv. Ce script ne désactive,
+ne retire ni ne supprime aucun appareil.
+
+.PARAMETER DaysInactive
+Nombre de jours d'inactivité requis pour inclure un appareil dans le rapport.
+La valeur par défaut est 730 jours.
+
+.EXAMPLE
+.\Audit-StaleDevices.ps1
+Exécute l'audit avec un seuil d'inactivité de 730 jours.
+
+.EXAMPLE
+.\Audit-StaleDevices.ps1 -DaysInactive 365
+Exécute l'audit avec un seuil d'inactivité d'un an.
+
+.NOTES
+Prérequis :
+- Module Microsoft.Graph
+- Permissions Graph : DeviceManagementManagedDevices.Read.All,
+  DeviceManagementServiceConfig.Read.All, Directory.Read.All, User.Read.All
+- Fichier ExcludedUsers.csv dans le dossier courant
+- Le script doit être exécuté depuis le dossier Intune
+
+Fichiers utilisés :
+- ExcludedUsers.csv : liste des utilisateurs à exclure
+- PendingDeletion.csv : rapport généré
+#>
+
 param(
     [int]$DaysInactive = 730
 )
