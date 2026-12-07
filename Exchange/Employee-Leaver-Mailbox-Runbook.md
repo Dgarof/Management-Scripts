@@ -13,7 +13,7 @@ avec une approbation validee.
 | Depart | Bloquer la connexion, convertir en shared mailbox, configurer l'OOO | Jour 0 |
 | Archivage | Declencher la sauvegarde Veeam et verifier sa restitution | Jour 0 |
 | Verification | Replanifier la suppression | A J+90 |
-| Suppression | Supprimer la shared mailbox | A J+90 |
+| Suppression | Detacher la shared mailbox, conserver le compte utilisateur | A J+90 |
 
 ## Informations de traitement
 
@@ -24,7 +24,9 @@ Le workflow doit conserver au moins les informations suivantes :
 | `UserPrincipalName` | `firstname.lastname@lectra.com` | Identite Exchange |
 | `DepartureDate` | `2026-12-03` | Base du calendrier |
 | `DeletionDate` | `2027-03-03` | Date planifiee |
-| `Status` | `SharedMailboxCreated` | Suivi de l'etat |
+| `Status` | `SharedMailboxPrepared` / `MailboxDisabled` | Suivi; passer a `ApprovedForDeletion` apres validation |
+| `BackupStatus` | `Verified` | Sauvegarde validee avant approbation |
+| `BackupVerifiedDate` | `2027-03-03` | Date de validation Veeam |
 | `BackupJob` | `Lectra-Exchange-Production` | Job Veeam |
 | `ApprovalReference` | `CHG-12345` | Trace d'approbation |
 
@@ -178,8 +180,14 @@ La suppression ne doit jamais etre lancee si cette validation echoue.
 
 ## Etape 2 : apres trois mois
 
-Un job planifie quotidiennement recherche les enregistrements dont
-`DeletionDate <= aujourd'hui` et dont le statut est `ApprovedForDeletion`.
+Le job quotidien lance
+[Remove-EmployeeLeaverMailbox.ps1](./Remove-EmployeeLeaverMailbox.ps1). Il ne
+traite que les enregistrements dont `DeletionDate <= aujourd'hui`, le statut
+est `ApprovedForDeletion` et la sauvegarde est `Verified` avec une date de
+verification valide. Apres verification du backup et approbation RH/IT, mettre
+`BackupStatus` a `Verified`, renseigner `BackupVerifiedDate`, puis passer
+`Status` a `ApprovedForDeletion` et renseigner `ApprovalReference` dans
+`EmployeeLeaverState.json`.
 
 Avant suppression :
 
@@ -190,26 +198,33 @@ Avant suppression :
 5. Verifier que le compte peut toujours être restaure.
 6. Exiger une double validation pour toute sortie hors processus.
 
-Exemple de commande permettant de retirer la boite :
+Le script verifie egalement que le GUID correspond toujours a une shared
+mailbox et que son UPN n'a pas change. Il fonctionne en simulation par defaut.
+Verifier d'abord les boites eligibles :
 
 ```powershell
-Remove-Mailbox `
-    -Identity "firstname.lastname@lectra.com" `
-    -Permanent `
-    -Confirm:$false
+.\Remove-EmployeeLeaverMailbox.ps1 `
+    -StateFile ".\EmployeeLeaverState.json"
 ```
 
-L'option disponible peut varier selon l'hybride Exchange/Exchange Online.
-Dans un environnement Microsoft 365 pur, des operations complementaires
-peuvent etre requises pour retirer les objets ExEntraID:
+Pour executer apres validation, utiliser `-Execute`. L'action appelle
+`Disable-Mailbox` : la boite est detachee du compte et entre dans la retention
+Exchange, mais le compte utilisateur Entra est conserve. Une suppression
+immediate et permanente des donnees n'est pas lancee.
 
 ```powershell
-Remove-MgUser `
-    -UserId "object-id"
+.\Remove-EmployeeLeaverMailbox.ps1 `
+    -StateFile ".\EmployeeLeaverState.json" `
+    -Execute
 ```
 
-Cette derniere commande est destructive pour l'objet Entra. Elle doit etre
-executee uniquement apres validation juridique, technique et de retention.
+`-Execute` conserve la confirmation PowerShell par boite. Pour une execution
+automatisee sans invite, `-Confirm:$false` ne doit etre utilise qu'apres
+validation du processus d'approbation et du fichier d'etat.
+
+La suppression eventuelle du compte Entra n'est pas automatisee par ce script.
+Elle exige un processus distinct, une validation juridique et technique, et la
+confirmation de la retention applicable.
 
 ### Comportement des messages apres suppression
 
@@ -295,7 +310,8 @@ DemandeRH
   -> BackupVerifie
   -> SuppressionPlanifiee
   -> EnAttenteSuppression
-  -> SuppressionEffectuee
+  -> SuppressionApprouvee
+  -> MailboxDisabled (compte utilisateur conserve)
 ```
 
 Les actions doivent etre idempotentes :
@@ -348,9 +364,9 @@ Avant mise en production :
 5. Verifier la redirection et les droits delgues.
 6. Declencher une sauvegarde Veeam.
 7. Restaurer un element test.
-8. Verifier la suppression dans un tenant de test.
-9. Envoyer un message interne apres suppression.
-10. Envoyer un message externe apres suppression.
+8. Verifier le detachement de la boite dans un tenant de test.
+9. Envoyer un message interne apres detachement.
+10. Envoyer un message externe apres detachement.
 
 ## Implémentation recommandee
 
@@ -358,10 +374,40 @@ La meilleure mise en oeuvre est un workflow en deux scripts distincts :
 
 - [Start-EmployeeLeaverMailbox.ps1](./Start-EmployeeLeaverMailbox.ps1) :
   conversion, OOO, délégation, blocage Entra optionnel et planification.
-- `Remove-EmployeeLeaverMailbox.ps1` : verification puis suppression.
+- [Remove-EmployeeLeaverMailbox.ps1](./Remove-EmployeeLeaverMailbox.ps1) :
+  verification des approbations, de la date, de la sauvegarde et du GUID,
+  puis detachement de la boite en conservant le compte utilisateur.
 
 Les deux scripts doivent recevoir une demande structurée plutôt que des
 paramètres interactifs, afin de pouvoir être executes par Azure Automation.
+
+### Fichier d'entree en lot
+
+Le fichier [UsersToDisable.csv](./UsersToDisable.csv) contient une ligne par
+collaborateur, avec les colonnes suivantes :
+
+```csv
+Nom;Prenom;Email;DateDesactivation
+Martin;Jean;jean.martin@example.com;2026-12-03
+```
+
+La date doit respecter le format `yyyy-MM-dd`. Le script valide toutes les
+lignes avant de se connecter et refuse les champs vides ou les emails en
+double. Chaque ligne est traitée au lancement du script : la date est utilisée
+comme date de départ pour planifier l'OOO et la suppression, elle ne retarde pas
+le traitement jusqu'à ce jour. Le mode fichier exige `-BlockSignIn` et bloque
+la connexion Microsoft Entra pour chaque utilisateur.
+
+Exemple de lancement du lot :
+
+```powershell
+.\Start-EmployeeLeaverMailbox.ps1 `
+    -InputFile ".\UsersToDisable.csv" `
+    -BlockSignIn
+```
+
+Le fichier doit être approuvé et revu avant exécution. Pour traiter à la date
+de départ, planifier l'exécution du script en conséquence.
 
 ### Exemple du script de départ
 
@@ -375,5 +421,8 @@ paramètres interactifs, afin de pouvoir être executes par Azure Automation.
 ```
 
 Ce script n'envoie pas directement une commande à Veeam. Après son
-exécution, le job Veeam doit être lancé puis le champ `BackupStatus` de
-`EmployeeLeaverState.json` doit être mis à `Verified` avec sa date.
+exécution, le job Veeam doit être lancé puis `BackupStatus` de
+`EmployeeLeaverState.json` doit être mis à `Verified` avec sa date. Apres
+approbation RH/IT, passer ensuite le statut a `ApprovedForDeletion`; le script
+de fin de retention peut alors etre lance quotidiennement en simulation ou
+avec `-Execute` apres validation.
