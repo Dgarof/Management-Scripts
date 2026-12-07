@@ -14,6 +14,13 @@ Nombre de jours d'inactivité requis. Valeur par défaut : 180 jours.
 .PARAMETER SearchBase
 DN facultatif de l'OU ou du conteneur AD à auditer.
 
+.PARAMETER ADCredential
+Identifiants utilisés pour se connecter à Active Directory, notamment depuis
+une machine qui n'est pas jointe au domaine.
+
+.PARAMETER ADServer
+Nom DNS du contrôleur de domaine à interroger.
+
 .PARAMETER OutputPath
 Chemin facultatif du rapport CSV.
 
@@ -22,6 +29,10 @@ Chemin facultatif du rapport CSV.
 
 .EXAMPLE
 .\Audit-StaleADComputers.ps1 -DaysInactive 180 -SearchBase "OU=Workstations,DC=contoso,DC=com"
+
+.EXAMPLE
+$Credential = Get-Credential
+.\Audit-StaleADComputers.ps1 -ADServer "dc01.contoso.com" -ADCredential $Credential
 
 .NOTES
 Prérequis : module ActiveDirectory (RSAT), module Microsoft.Graph,
@@ -34,6 +45,10 @@ param(
     [int]$DaysInactive = 180,
 
     [string]$SearchBase,
+
+    [PSCredential]$ADCredential,
+
+    [string]$ADServer,
 
     [string]$OutputPath
 )
@@ -67,6 +82,16 @@ $ADComputerParams = @{
         "ObjectSid"
     )
     ErrorAction = "Stop"
+}
+
+if ($null -ne $ADCredential)
+{
+    $ADComputerParams.Credential = $ADCredential
+}
+
+if (![string]::IsNullOrWhiteSpace($ADServer))
+{
+    $ADComputerParams.Server = $ADServer
 }
 
 if (![string]::IsNullOrWhiteSpace($SearchBase))

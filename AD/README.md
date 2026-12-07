@@ -10,6 +10,9 @@ Ils ne modifient pas les scripts Intune existants.
 - Module `Microsoft.Graph.Identity.DirectoryManagement` pour l'audit.
 - Droit de lecture sur AD et permission Microsoft Graph déléguée
   `Device.Read.All` pour l'audit Entra.
+- Depuis une machine hors domaine, accès réseau/DNS à un contrôleur de domaine
+  et compte AD autorisé en lecture. Passez ses identifiants avec `-ADCredential`
+  et indiquez le contrôleur avec `-ADServer`.
 - Droit de suppression des comptes ordinateur concernés pour le script de
   suppression.
 
@@ -29,6 +32,21 @@ paramétrables :
 .\Audit-StaleADComputers.ps1 -SearchBase "OU=Workstations,DC=contoso,DC=com"
 .\Audit-StaleADComputers.ps1 -OutputPath "C:\Reports\StaleADComputers.csv"
 ```
+
+Depuis une machine qui n'est pas jointe au domaine, fournissez un compte AD et
+le nom DNS d'un contrôleur de domaine :
+
+```powershell
+$ADCredential = Get-Credential
+.\Audit-StaleADComputers.ps1 `
+    -ADServer "dc01.contoso.com" `
+    -ADCredential $ADCredential
+```
+
+À l'invite, saisissez par exemple `CONTOSO\compte` ou
+`compte@contoso.com`. Sans `-ADCredential`, le script conserve l'identité
+Windows courante. La connexion Microsoft Graph reste distincte et demande
+également un compte disposant de la permission déléguée `Device.Read.All`.
 
 L'audit ne réalise aucune modification. Il classe chaque ordinateur comme
 `Inactif`, `Actif` ou `A vérifier - aucune date de dernière connexion`.
