@@ -1,0 +1,102 @@
+# Cleanup des ordinateurs Active Directory inactifs
+
+Ces scripts traitent les comptes ordinateur **Active Directory local** qui
+n'ont pas de `LastLogonTimestamp` récent. Le seuil par défaut est de 180 jours.
+Ils ne modifient pas les scripts Intune existants.
+
+## Prérequis
+
+- Windows PowerShell avec le module **ActiveDirectory** (RSAT).
+- Module `Microsoft.Graph.Identity.DirectoryManagement` pour l'audit.
+- Droit de lecture sur AD et permission Microsoft Graph déléguée
+  `Device.Read.All` pour l'audit Entra.
+- Droit de suppression des comptes ordinateur concernés pour le script de
+  suppression.
+
+## 1. Auditer
+
+Depuis le dossier `AD` :
+
+```powershell
+.\Audit-StaleADComputers.ps1
+```
+
+Le rapport est créé dans le dossier `AD`. Le seuil et le périmètre AD sont
+paramétrables :
+
+```powershell
+.\Audit-StaleADComputers.ps1 -DaysInactive 180
+.\Audit-StaleADComputers.ps1 -SearchBase "OU=Workstations,DC=contoso,DC=com"
+.\Audit-StaleADComputers.ps1 -OutputPath "C:\Reports\StaleADComputers.csv"
+```
+
+L'audit ne réalise aucune modification. Il classe chaque ordinateur comme
+`Inactif`, `Actif` ou `A vérifier - aucune date de dernière connexion`.
+Seules les lignes `Inactif` sont éligibles au script de suppression.
+
+### Rapprochement Entra
+
+- Le SID de l'ordinateur AD est comparé à
+  `onPremisesSecurityIdentifier` : c'est la correspondance forte utilisée pour
+  repérer un appareil Hybrid Join.
+- Le nom d'affichage Entra est aussi comparé au nom de l'ordinateur AD, mais
+  une correspondance par nom seul est toujours signalée comme à vérifier.
+- Un appareil `AzureAd` ayant le même nom qu'un appareil AD rapproché par SID
+  est marqué comme **possible doublon Entra Join**. Ce n'est pas une preuve que
+  les deux objets représentent le même appareil physique.
+- L'absence de correspondance Entra n'empêche pas la présence du compte dans
+  AD ; le statut `AD seul présumé` reste à confirmer et ne justifie pas à lui
+  seul la suppression d'un objet cloud.
+
+## 2. Examiner le rapport
+
+Avant toute suppression, vérifiez les noms, SID, OU, dernière activité et
+colonnes `EntraStatus`, `PotentialEntraJoinDuplicate` et `EntraMatchMethod`.
+Vérifiez également les objets signalés par nom seul dans le portail Entra.
+
+`LastLogonTimestamp` est répliqué entre contrôleurs de domaine et peut être
+retardé de plusieurs jours. Il est donc adapté à une présélection à 180 jours,
+pas à une preuve d'activité à la minute. Les objets sans date connue sont
+conservés pour vérification manuelle.
+
+## 3. Supprimer des comptes ordinateur AD
+
+Le script de suppression est en aperçu par défaut :
+
+```powershell
+.\Remove-StaleADComputers.ps1 -AuditFile .\StaleADComputers-AAAAMMJJ-HHMMSS.csv
+```
+
+Pour autoriser les suppressions, ajoutez `-Execute`. Chaque objet est revalidé
+par son GUID, son SID et sa dernière activité actuelle. `-WhatIf` permet de
+vérifier le résultat sans modification :
+
+```powershell
+.\Remove-StaleADComputers.ps1 `
+    -AuditFile .\StaleADComputers-AAAAMMJJ-HHMMSS.csv `
+    -Execute `
+    -WhatIf
+```
+
+Exécution réelle :
+
+```powershell
+.\Remove-StaleADComputers.ps1 `
+    -AuditFile .\StaleADComputers-AAAAMMJJ-HHMMSS.csv `
+    -Execute
+```
+
+Le script demande confirmation pour chaque suppression (sauf utilisation
+explicite de `-Confirm:$false`). Il ne supprime **aucun appareil Entra**.
+Supprimer un compte AD synchronisé peut entraîner des changements ultérieurs
+dans Entra via Entra Connect ; contrôlez les règles et la corbeille Entra de
+votre organisation avant l'opération.
+
+## Limites
+
+- Les correspondances par nom sont indicatives : les noms peuvent être
+  réutilisés ou dupliqués.
+- La suppression par ce script porte uniquement sur les objets ordinateur AD.
+- Les objets Hybrid Join et Entra Join doivent être examinés et, si nécessaire,
+  traités séparément selon les règles de synchronisation et de rétention.
+- Conservez le CSV d'audit pour la traçabilité avant d'exécuter une suppression.

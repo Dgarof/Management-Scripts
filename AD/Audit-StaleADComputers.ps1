@@ -1,0 +1,230 @@
+<#
+.SYNOPSIS
+Audite les ordinateurs AD inactifs et rapproche leurs identités avec Entra ID.
+
+.DESCRIPTION
+Le script lit les objets ordinateur Active Directory et les appareils Entra ID.
+Il génère un CSV d'audit sans modifier ni supprimer aucun objet.
+Les correspondances Entra sont établies par SID AD, puis les correspondances
+par nom sont signalées séparément comme nécessitant une vérification manuelle.
+
+.PARAMETER DaysInactive
+Nombre de jours d'inactivité requis. Valeur par défaut : 180 jours.
+
+.PARAMETER SearchBase
+DN facultatif de l'OU ou du conteneur AD à auditer.
+
+.PARAMETER OutputPath
+Chemin facultatif du rapport CSV.
+
+.EXAMPLE
+.\Audit-StaleADComputers.ps1
+
+.EXAMPLE
+.\Audit-StaleADComputers.ps1 -DaysInactive 180 -SearchBase "OU=Workstations,DC=contoso,DC=com"
+
+.NOTES
+Prérequis : module ActiveDirectory (RSAT), module Microsoft.Graph,
+permission Microsoft Graph Device.Read.All et accès en lecture aux objets AD.
+#>
+
+[CmdletBinding()]
+param(
+    [ValidateRange(1, 36500)]
+    [int]$DaysInactive = 180,
+
+    [string]$SearchBase,
+
+    [string]$OutputPath
+)
+
+$ErrorActionPreference = "Stop"
+
+if (!(Get-Module -ListAvailable -Name ActiveDirectory))
+{
+    throw "Le module ActiveDirectory (RSAT) est requis."
+}
+
+if (!(Get-Module -ListAvailable -Name Microsoft.Graph.Identity.DirectoryManagement))
+{
+    throw "Le module Microsoft.Graph.Identity.DirectoryManagement est requis."
+}
+
+Import-Module ActiveDirectory
+Import-Module Microsoft.Graph.Identity.DirectoryManagement
+
+Connect-MgGraph -Scopes "Device.Read.All" -NoWelcome -ErrorAction Stop
+
+$Today = Get-Date
+$ThresholdDate = $Today.AddDays(-$DaysInactive)
+
+$ADComputerParams = @{
+    Filter      = "*"
+    Properties  = @(
+        "LastLogonTimestamp",
+        "OperatingSystem",
+        "Enabled",
+        "ObjectSid"
+    )
+    ErrorAction = "Stop"
+}
+
+if (![string]::IsNullOrWhiteSpace($SearchBase))
+{
+    $ADComputerParams.SearchBase = $SearchBase
+}
+
+Write-Host "Récupération des ordinateurs Active Directory..."
+$ADComputers = @(Get-ADComputer @ADComputerParams)
+
+Write-Host "Récupération des appareils Entra ID..."
+$EntraDevices = @(
+    Get-MgDevice `
+        -All `
+        -Property "id,displayName,deviceId,trustType,onPremisesSyncEnabled,onPremisesSecurityIdentifier,approximateLastSignInDateTime,accountEnabled" `
+        -ErrorAction Stop
+)
+
+$Results = foreach ($Computer in $ADComputers)
+{
+    $LastLogonDate = $null
+
+    if (
+        $null -ne $Computer.LastLogonTimestamp -and
+        [long]$Computer.LastLogonTimestamp -gt 0
+    )
+    {
+        $LastLogonDate = [DateTime]::FromFileTimeUtc(
+            [long]$Computer.LastLogonTimestamp
+        ).ToLocalTime()
+    }
+
+    if ($null -eq $LastLogonDate)
+    {
+        $AuditStatus = "A vérifier - aucune date de dernière connexion"
+        $DaysSinceLastLogon = $null
+    }
+    else
+    {
+        $DaysSinceLastLogon = [math]::Floor(
+            ($Today - $LastLogonDate).TotalDays
+        )
+
+        if ($LastLogonDate -le $ThresholdDate)
+        {
+            $AuditStatus = "Inactif"
+        }
+        else
+        {
+            $AuditStatus = "Actif"
+        }
+    }
+
+    $ComputerSid = $Computer.SID.Value
+    $ComputerName = $Computer.Name
+
+    $SidMatches = @(
+        $EntraDevices | Where-Object {
+            ![string]::IsNullOrWhiteSpace($_.OnPremisesSecurityIdentifier) -and
+            [string]::Equals(
+                $_.OnPremisesSecurityIdentifier,
+                $ComputerSid,
+                [StringComparison]::OrdinalIgnoreCase
+            )
+        }
+    )
+
+    $NameMatches = @(
+        $EntraDevices | Where-Object {
+            ![string]::IsNullOrWhiteSpace($_.DisplayName) -and
+            [string]::Equals(
+                $_.DisplayName.Trim(),
+                $ComputerName.Trim(),
+                [StringComparison]::OrdinalIgnoreCase
+            )
+        }
+    )
+
+    $MatchedEntraDevices = @(
+        $SidMatches + $NameMatches |
+            Sort-Object -Property Id -Unique
+    )
+    $HybridMatches = @(
+        $SidMatches | Where-Object { $_.TrustType -eq "ServerAd" }
+    )
+    $PotentialEntraDuplicates = @(
+        $NameMatches | Where-Object {
+            $_.TrustType -eq "AzureAd" -and
+            $_.Id -notin $SidMatches.Id
+        }
+    )
+
+    if ($HybridMatches.Count -gt 0)
+    {
+        $EntraStatus = "Hybrid Join trouvé par SID"
+
+        if ($PotentialEntraDuplicates.Count -gt 0)
+        {
+            $EntraStatus += " - possible doublon Entra Join par nom"
+        }
+    }
+    elseif ($SidMatches.Count -gt 0)
+    {
+        $EntraStatus = "Correspondance par SID - type à vérifier"
+    }
+    elseif ($NameMatches.Count -gt 0)
+    {
+        $EntraStatus = "Correspondance par nom uniquement - à vérifier"
+    }
+    else
+    {
+        $EntraStatus = "AD seul présumé - aucune correspondance Entra"
+    }
+
+    [PSCustomObject]@{
+        AuditStatus                  = $AuditStatus
+        ADComputerName               = $ComputerName
+        DistinguishedName            = $Computer.DistinguishedName
+        ObjectGuid                   = $Computer.ObjectGUID
+        SID                          = $ComputerSid
+        Enabled                      = $Computer.Enabled
+        OperatingSystem              = $Computer.OperatingSystem
+        LastLogonDate                = $LastLogonDate
+        DaysSinceLastLogon           = $DaysSinceLastLogon
+        EntraStatus                  = $EntraStatus
+        PotentialEntraJoinDuplicate  = if ($PotentialEntraDuplicates.Count -gt 0) { "Oui" } else { "Non" }
+        EntraMatchMethod             = if ($SidMatches.Count -gt 0) { "SID" } elseif ($NameMatches.Count -gt 0) { "Nom uniquement" } else { "Aucune" }
+        EntraDeviceIds               = @($MatchedEntraDevices | ForEach-Object { $_.DeviceId } | Where-Object { $_ } | Sort-Object -Unique) -join ";"
+        EntraObjectIds               = @($MatchedEntraDevices | ForEach-Object { $_.Id } | Where-Object { $_ } | Sort-Object -Unique) -join ";"
+        EntraTrustTypes              = @($MatchedEntraDevices | ForEach-Object { $_.TrustType } | Where-Object { $_ } | Sort-Object -Unique) -join ";"
+        EntraLastSignInDates         = @($MatchedEntraDevices | ForEach-Object { $_.ApproximateLastSignInDateTime } | Where-Object { $_ } | Sort-Object -Unique) -join ";"
+        DetectionDate                = $Today
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($OutputPath))
+{
+    $OutputPath = Join-Path $PSScriptRoot (
+        "StaleADComputers-{0}.csv" -f $Today.ToString("yyyyMMdd-HHmmss")
+    )
+}
+
+if ($Results)
+{
+    $Results |
+        Export-Csv -Path $OutputPath -NoTypeInformation -Encoding UTF8
+}
+else
+{
+    throw "Aucun ordinateur AD trouvé dans le périmètre. Aucun rapport n'a été généré."
+}
+
+Write-Host ""
+Write-Host "Rapport généré : $OutputPath"
+Write-Host "Seuil d'inactivité : $DaysInactive jours"
+Write-Host "Aucune modification AD ou Entra ID n'a été effectuée."
+Write-Host ""
+$Results |
+    Group-Object AuditStatus |
+    Select-Object Name, Count |
+    Format-Table -AutoSize
