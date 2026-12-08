@@ -12,11 +12,12 @@ par nom sont signalées séparément comme nécessitant une vérification manuel
 Nombre de jours d'inactivité requis. Valeur par défaut : 180 jours.
 
 .PARAMETER SearchBase
-DN facultatif de l'OU ou du conteneur AD à auditer.
+DN de l'OU AD à auditer. Par défaut : OU=Subsidiaries,DC=eu,DC=lectra,DC=com.
 
 .PARAMETER ADCredential
-Identifiants utilisés pour se connecter à Active Directory, notamment depuis
-une machine qui n'est pas jointe au domaine.
+Identifiants utilisés pour se connecter à Active Directory. Si ce paramètre
+n'est pas fourni, le script demande les identifiants avec le compte de service
+prérempli.
 
 .PARAMETER ADServer
 Nom DNS du contrôleur de domaine à interroger.
@@ -44,7 +45,7 @@ param(
     [ValidateRange(1, 36500)]
     [int]$DaysInactive = 180,
 
-    [string]$SearchBase,
+    [string]$SearchBase = "OU=Subsidiaries,DC=eu,DC=lectra,DC=com",
 
     [PSCredential]$ADCredential,
 
@@ -68,13 +69,25 @@ if (!(Get-Module -ListAvailable -Name Microsoft.Graph.Identity.DirectoryManageme
 Import-Module ActiveDirectory
 Import-Module Microsoft.Graph.Identity.DirectoryManagement
 
+if ($null -eq $ADCredential)
+{
+    $ADCredential = Get-Credential `
+        -UserName "eu_ldapread_svc" `
+        -Message "Saisissez le mot de passe du compte Active Directory."
+
+    if ($null -eq $ADCredential)
+    {
+        throw "Les identifiants Active Directory sont requis."
+    }
+}
+
 Connect-MgGraph -Scopes "Device.Read.All" -NoWelcome -ErrorAction Stop
 
 $Today = Get-Date
 $ThresholdDate = $Today.AddDays(-$DaysInactive)
 
 $ADComputerParams = @{
-    Filter      = "*"
+    Filter      = "Name -like 'W*'"
     Properties  = @(
         "LastLogonTimestamp",
         "OperatingSystem",
@@ -84,10 +97,7 @@ $ADComputerParams = @{
     ErrorAction = "Stop"
 }
 
-if ($null -ne $ADCredential)
-{
-    $ADComputerParams.Credential = $ADCredential
-}
+$ADComputerParams.Credential = $ADCredential
 
 if (![string]::IsNullOrWhiteSpace($ADServer))
 {
