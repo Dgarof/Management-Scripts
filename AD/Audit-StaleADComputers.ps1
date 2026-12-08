@@ -49,7 +49,7 @@ param(
 
     [PSCredential]$ADCredential,
 
-    [string]$ADServer,
+    [string]$ADServer = "eu.lectra.com",
 
     [string]$OutputPath
 )
@@ -72,7 +72,7 @@ Import-Module Microsoft.Graph.Identity.DirectoryManagement
 if ($null -eq $ADCredential)
 {
     $ADCredential = Get-Credential `
-        -UserName "eu_ldapread_svc" `
+        -UserName "d.garofoli@lectra.com" `
         -Message "Saisissez le mot de passe du compte Active Directory."
 
     if ($null -eq $ADCredential)
