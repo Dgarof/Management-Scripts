@@ -56,7 +56,11 @@ if (!(Test-Path -LiteralPath $AuditFile -PathType Leaf))
     throw "Fichier d'audit introuvable : $AuditFile"
 }
 
-$PendingDevices = @(Import-Csv -LiteralPath $AuditFile)
+[string]$CsvHeader = Get-Content -LiteralPath $AuditFile -TotalCount 1
+$CsvDelimiter = if ($CsvHeader.Contains(";")) { ";" } else { "," }
+$PendingDevices = @(
+    Import-Csv -LiteralPath $AuditFile -Delimiter $CsvDelimiter
+)
 if ($PendingDevices.Count -eq 0)
 {
     Write-Host "Le rapport ne contient aucun ordinateur. Aucune action effectuée."

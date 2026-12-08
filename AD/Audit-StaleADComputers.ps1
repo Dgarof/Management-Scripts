@@ -247,7 +247,7 @@ if ([string]::IsNullOrWhiteSpace($OutputPath))
 if ($Results)
 {
     $Results |
-        Export-Csv -Path $OutputPath -NoTypeInformation -Encoding UTF8
+        Export-Csv -Path $OutputPath -NoTypeInformation -Encoding UTF8 -Delimiter ';'
 }
 else
 {

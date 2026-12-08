@@ -33,6 +33,10 @@ paramétrables :
 .\Audit-StaleADComputers.ps1 -OutputPath "C:\Reports\StaleADComputers.csv"
 ```
 
+Le CSV est délimité par des points-virgules pour s'afficher correctement dans
+Excel avec les paramètres régionaux français. Le script de suppression détecte
+également les anciens rapports délimités par des virgules.
+
 Depuis une machine qui n'est pas jointe au domaine, fournissez un compte AD et
 le nom DNS d'un contrôleur de domaine :
 
