@@ -69,7 +69,9 @@ Seules les lignes `Inactif` sont éligibles au script de suppression.
 ## 2. Examiner le rapport
 
 Avant toute suppression, vérifiez les noms, SID, OU, dernière activité et
-colonnes `EntraStatus`, `PotentialEntraJoinDuplicate` et `EntraMatchMethod`.
+colonnes `EntraStatus`, `EntraPotentialJoinDuplicate` et `EntraMatchMethod`.
+Les colonnes issues d'Active Directory portent le préfixe `AD` et celles
+issues d'Entra ID le préfixe `Entra`.
 Vérifiez également les objets signalés par nom seul dans le portail Entra.
 
 `LastLogonTimestamp` est répliqué entre contrôleurs de domaine et peut être

@@ -73,25 +73,46 @@ foreach ($Pending in $PendingDevices)
         continue
     }
 
+    $PendingObjectGuid = $Pending.ADObjectGuid
+    if ([string]::IsNullOrWhiteSpace($PendingObjectGuid))
+    {
+        $PendingObjectGuid = $Pending.ObjectGuid
+    }
+
+    $PendingObjectSid = $Pending.ADObjectSid
+    if ([string]::IsNullOrWhiteSpace($PendingObjectSid))
+    {
+        $PendingObjectSid = $Pending.SID
+    }
+
+    if (
+        [string]::IsNullOrWhiteSpace($PendingObjectGuid) -or
+        [string]::IsNullOrWhiteSpace($PendingObjectSid)
+    )
+    {
+        Write-Warning "Rapport incomplet pour $($Pending.ADComputerName) : GUID ou SID AD absent. Objet ignoré."
+        continue
+    }
+
     $CurrentComputer = $null
 
     try
     {
         $CurrentComputer = Get-ADComputer `
-            -Identity ([guid]$Pending.ObjectGuid) `
+            -Identity ([guid]$PendingObjectGuid) `
             -Properties LastLogonTimestamp, ObjectSid `
             -ErrorAction Stop
     }
     catch [Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException]
     {
-        Write-Warning "Objet AD déjà absent : $($Pending.ADComputerName) ($($Pending.ObjectGuid))"
+        Write-Warning "Objet AD déjà absent : $($Pending.ADComputerName) ($PendingObjectGuid)"
         continue
     }
 
     if (
         ![string]::Equals(
             $CurrentComputer.SID.Value,
-            $Pending.SID,
+            $PendingObjectSid,
             [StringComparison]::OrdinalIgnoreCase
         )
     )
