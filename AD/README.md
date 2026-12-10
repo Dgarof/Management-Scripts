@@ -61,11 +61,15 @@ Seules les lignes `Inactif` sont éligibles au script de suppression.
 - Le SID de l'ordinateur AD est comparé à
   `onPremisesSecurityIdentifier` : c'est la correspondance forte utilisée pour
   repérer un appareil Hybrid Join.
-- Le nom d'affichage Entra est aussi comparé au nom de l'ordinateur AD, mais
-  une correspondance par nom seul est toujours signalée comme à vérifier.
-- Un appareil `AzureAd` ayant le même nom qu'un appareil AD rapproché par SID
-  est marqué comme **possible doublon Entra Join**. Ce n'est pas une preuve que
-  les deux objets représentent le même appareil physique.
+- Le nom d'affichage Entra est comparé au nom de l'ordinateur AD pour repérer
+  un appareil `AzureAd` en plus de l'appareil Hybrid Join rapproché par SID.
+- Le rapport ne conserve que les paires **Entra Join (`AzureAd`) / Hybrid Join
+  (`ServerAd`)** pour lesquelles un utilisateur est présent dans
+  `registeredOwners` ou `registeredUsers` d'au moins un des deux appareils.
+  La colonne `EntraAssignedUsers` précise le type de jointure et l'UPN trouvé.
+- Cette détection reste indicative : des noms identiques ou des utilisateurs
+  associés ne prouvent pas que les deux objets représentent le même appareil
+  physique.
 - L'absence de correspondance Entra n'empêche pas la présence du compte dans
   AD ; le statut `AD seul présumé` reste à confirmer et ne justifie pas à lui
   seul la suppression d'un objet cloud.

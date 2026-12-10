@@ -5,8 +5,9 @@ Audite les ordinateurs AD inactifs et rapproche leurs identités avec Entra ID.
 .DESCRIPTION
 Le script lit les objets ordinateur Active Directory et les appareils Entra ID.
 Il génère un CSV d'audit sans modifier ni supprimer aucun objet.
-Les correspondances Entra sont établies par SID AD, puis les correspondances
-par nom sont signalées séparément comme nécessitant une vérification manuelle.
+Le rapport ne conserve que les paires Entra Join / Hybrid Join ayant un
+utilisateur associé dans registeredOwners ou registeredUsers. Le rapprochement
+Hybrid Join se fait par SID AD et celui d'Entra Join par nom d'affichage.
 
 .PARAMETER DaysInactive
 Nombre de jours d'inactivité requis. Valeur par défaut : 180 jours.
@@ -120,6 +121,49 @@ $EntraDevices = @(
         -ErrorAction Stop
 )
 
+$AssignedUsersByDeviceId = @{}
+
+function Get-EntraAssignedUsers
+{
+    param(
+        [Parameter(Mandatory)]
+        [string]$DeviceObjectId
+    )
+
+    $DirectoryObjects = @(
+        Get-MgDeviceRegisteredOwner `
+            -DeviceId $DeviceObjectId `
+            -All `
+            -Property "id,displayName,userPrincipalName" `
+            -ErrorAction Stop
+        Get-MgDeviceRegisteredUser `
+            -DeviceId $DeviceObjectId `
+            -All `
+            -Property "id,displayName,userPrincipalName" `
+            -ErrorAction Stop
+    )
+
+    $UserPrincipalNames = foreach ($DirectoryObject in $DirectoryObjects)
+    {
+        $UserPrincipalName = $DirectoryObject.UserPrincipalName
+
+        if (
+            [string]::IsNullOrWhiteSpace($UserPrincipalName) -and
+            $null -ne $DirectoryObject.AdditionalProperties
+        )
+        {
+            $UserPrincipalName = $DirectoryObject.AdditionalProperties["userPrincipalName"]
+        }
+
+        if (![string]::IsNullOrWhiteSpace($UserPrincipalName))
+        {
+            $UserPrincipalName.Trim()
+        }
+    }
+
+    @($UserPrincipalNames | Sort-Object -Unique)
+}
+
 $Results = foreach ($Computer in $ADComputers)
 {
     $LastLogonDate = $null
@@ -194,6 +238,37 @@ $Results = foreach ($Computer in $ADComputers)
         }
     )
 
+    if ($HybridMatches.Count -eq 0 -or $PotentialEntraDuplicates.Count -eq 0)
+    {
+        continue
+    }
+
+    $DuplicateEntraDevices = @(
+        $HybridMatches + $PotentialEntraDuplicates |
+            Sort-Object -Property Id -Unique
+    )
+    $AssignedEntraUsers = @(
+        foreach ($Device in $DuplicateEntraDevices)
+        {
+            if (!$AssignedUsersByDeviceId.ContainsKey($Device.Id))
+            {
+                $AssignedUsersByDeviceId[$Device.Id] = @(
+                    Get-EntraAssignedUsers -DeviceObjectId $Device.Id
+                )
+            }
+
+            foreach ($UserPrincipalName in $AssignedUsersByDeviceId[$Device.Id])
+            {
+                "{0}: {1}" -f $Device.TrustType, $UserPrincipalName
+            }
+        }
+    )
+
+    if ($AssignedEntraUsers.Count -eq 0)
+    {
+        continue
+    }
+
     if ($HybridMatches.Count -gt 0)
     {
         $EntraStatus = "Hybrid Join trouvé par SID"
@@ -229,6 +304,7 @@ $Results = foreach ($Computer in $ADComputers)
         EntraStatus                  = $EntraStatus
         EntraPotentialJoinDuplicate  = if ($PotentialEntraDuplicates.Count -gt 0) { "Oui" } else { "Non" }
         EntraMatchMethod             = if ($SidMatches.Count -gt 0) { "SID" } elseif ($NameMatches.Count -gt 0) { "Nom uniquement" } else { "Aucune" }
+        EntraAssignedUsers           = $AssignedEntraUsers -join ";"
         EntraDeviceIds               = @($MatchedEntraDevices | ForEach-Object { $_.DeviceId } | Where-Object { $_ } | Sort-Object -Unique) -join ";"
         EntraObjectIds               = @($MatchedEntraDevices | ForEach-Object { $_.Id } | Where-Object { $_ } | Sort-Object -Unique) -join ";"
         EntraTrustTypes              = @($MatchedEntraDevices | ForEach-Object { $_.TrustType } | Where-Object { $_ } | Sort-Object -Unique) -join ";"
@@ -251,7 +327,7 @@ if ($Results)
 }
 else
 {
-    throw "Aucun ordinateur AD trouvé dans le périmètre. Aucun rapport n'a été généré."
+    throw "Aucune paire Entra Join / Hybrid Join avec un utilisateur assigné n'a été trouvée dans le périmètre. Aucun rapport n'a été généré."
 }
 
 Write-Host ""
