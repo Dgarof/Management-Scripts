@@ -8,8 +8,8 @@ Ils ne modifient pas les scripts Intune existants.
 
 - Windows PowerShell avec le module **ActiveDirectory** (RSAT).
 - Module `Microsoft.Graph.Identity.DirectoryManagement` pour l'audit.
-- Droit de lecture sur AD et permission Microsoft Graph déléguée
-  `Device.Read.All` pour l'audit Entra.
+- Droit de lecture sur AD et permissions Microsoft Graph déléguées
+  `Device.Read.All` et `Directory.Read.All` pour l'audit Entra.
 - Depuis une machine hors domaine, accès réseau/DNS à un contrôleur de domaine
   et compte AD autorisé en lecture. Passez ses identifiants avec `-ADCredential`
   et indiquez le contrôleur avec `-ADServer`.
@@ -51,9 +51,12 @@ $ADCredential = Get-Credential
 `compte@contoso.com`. Sans `-ADCredential`, le script conserve l'identité
 Windows courante. La connexion Microsoft Graph reste distincte et demande
 également un compte disposant de la permission déléguée `Device.Read.All`.
+Les relations `registeredOwners` et `registeredUsers` nécessitent aussi
+`Directory.Read.All`.
 
-L'audit ne réalise aucune modification. Il classe chaque ordinateur comme
-`Inactif`, `Actif` ou `A vérifier - aucune date de dernière connexion`.
+L'audit ne réalise aucune modification. Le filtre LDAP limite déjà les
+résultats aux ordinateurs anciens ou sans date connue ; ceux-ci sont classés
+comme `Inactif` ou `A vérifier - aucune date de dernière connexion`.
 Seules les lignes `Inactif` sont éligibles au script de suppression.
 
 ### Rapprochement Entra
@@ -67,6 +70,9 @@ Seules les lignes `Inactif` sont éligibles au script de suppression.
   (`ServerAd`)** pour lesquelles un utilisateur est présent dans
   `registeredOwners` ou `registeredUsers` d'au moins un des deux appareils.
   La colonne `EntraAssignedUsers` précise le type de jointure et l'UPN trouvé.
+- La recherche AD est effectuée côté contrôleur de domaine via un filtre LDAP
+  sur `lastLogonTimestamp`. Seuls les ordinateurs `W*` plus anciens que le seuil
+  ou dépourvus de date de connexion sont rapatriés.
 - Cette détection reste indicative : des noms identiques ou des utilisateurs
   associés ne prouvent pas que les deux objets représentent le même appareil
   physique.

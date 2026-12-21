@@ -38,7 +38,8 @@ $Credential = Get-Credential
 
 .NOTES
 Prérequis : module ActiveDirectory (RSAT), module Microsoft.Graph,
-permission Microsoft Graph Device.Read.All et accès en lecture aux objets AD.
+permissions Microsoft Graph Device.Read.All et Directory.Read.All,
+et accès en lecture aux objets AD.
 #>
 
 [CmdletBinding()]
@@ -82,13 +83,14 @@ if ($null -eq $ADCredential)
     }
 }
 
-Connect-MgGraph -Scopes "Device.Read.All" -NoWelcome -ErrorAction Stop
+Connect-MgGraph -Scopes "Device.Read.All", "Directory.Read.All" -NoWelcome -ErrorAction Stop
 
 $Today = Get-Date
 $ThresholdDate = $Today.AddDays(-$DaysInactive)
+$ThresholdFileTime = $ThresholdDate.ToFileTimeUtc()
 
 $ADComputerParams = @{
-    Filter      = "Name -like 'W*'"
+    LDAPFilter  = "(&(cn=W*)(|(lastLogonTimestamp<=$ThresholdFileTime)(!(lastLogonTimestamp=*))))"
     Properties  = @(
         "LastLogonTimestamp",
         "OperatingSystem",
