@@ -39,7 +39,7 @@
     <Deny ID="ID_DENY_A_6" FriendlyName="Deny WeChat user 32-bit install path" FilePath="C:\Users\*\AppData\Local\Tencent\WeChat\*" />
     <Deny ID="ID_DENY_A_7" FriendlyName="Deny WeChat user 64-bit install path" FilePath="C:\Users\*\AppData\Local\Programs\WeChat\*" />
     <Allow ID="ID_ALLOW_A_1" FileName="*" />
-    <Allow ID="ID_ALLOW_A_10" FileName="*" />
+    <Allow ID="ID_ALLOW_A_2" FileName="*" />
   </FileRules>
   <Signers />
   <SigningScenarios>
@@ -62,9 +62,7 @@
           <FileRuleRef RuleID="ID_DENY_A_5" />
           <FileRuleRef RuleID="ID_DENY_A_6" />
           <FileRuleRef RuleID="ID_DENY_A_7" />
-          <FileRuleRef RuleID="ID_DENY_A_8" />
-          <FileRuleRef RuleID="ID_DENY_A_9" />
-          <FileRuleRef RuleID="ID_ALLOW_A_10" />
+          <FileRuleRef RuleID="ID_ALLOW_A_2" />
         </FileRulesRef>
       </ProductSigners>
     </SigningScenario>
