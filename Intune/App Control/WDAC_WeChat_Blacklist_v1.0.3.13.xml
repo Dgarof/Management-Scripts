@@ -34,12 +34,10 @@
     <Deny ID="ID_DENY_A_1" FriendlyName="Deny Weixin executable" FileName="Weixin.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
     <Deny ID="ID_DENY_A_2" FriendlyName="Deny WeChat desktop executable" FileName="WeChatApp.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
     <Deny ID="ID_DENY_A_3" FriendlyName="Deny WeChat Windows executable" FileName="WeChatWin.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <Deny ID="ID_DENY_A_4" FriendlyName="Deny WeChat installer" FileName="WeChatSetup.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <Deny ID="ID_DENY_A_5" FriendlyName="Deny Weixin installer" FileName="WeixinSetup.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <Deny ID="ID_DENY_A_6" FriendlyName="Deny WeChat installer executable" FileName="WeChatInstaller.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <Deny ID="ID_DENY_A_7" FriendlyName="Deny WeChat updater executable" FileName="WeChatUpdate.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <Deny ID="ID_DENY_A_8" FriendlyName="Deny WeChat Microsoft Store 32-bit install path" FilePath="C:\Program Files (x86)\Tencent\WeChat\*" />
-    <Deny ID="ID_DENY_A_9" FriendlyName="Deny WeChat Microsoft Store 64-bit install path" FilePath="C:\Program Files\Tencent\WeChat\*" />
+    <Deny ID="ID_DENY_A_4" FriendlyName="Deny WeChat Microsoft Store 32-bit install path" FilePath="C:\Program Files (x86)\Tencent\WeChat\*" />
+    <Deny ID="ID_DENY_A_5" FriendlyName="Deny WeChat Microsoft Store 64-bit install path" FilePath="C:\Program Files\Tencent\WeChat\*" />
+    <Deny ID="ID_DENY_A_6" FriendlyName="Deny WeChat user 32-bit install path" FilePath="C:\Users\*\AppData\Local\Tencent\WeChat\*" />
+    <Deny ID="ID_DENY_A_7" FriendlyName="Deny WeChat user 64-bit install path" FilePath="C:\Users\*\AppData\Local\Programs\WeChat\*" />
     <Allow ID="ID_ALLOW_A_1" FileName="*" />
     <Allow ID="ID_ALLOW_A_10" FileName="*" />
   </FileRules>
