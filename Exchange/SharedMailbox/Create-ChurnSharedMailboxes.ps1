@@ -26,7 +26,10 @@ param(
     [string]$OwnerTwo = "Jérôme Chartagnat",
 
     [Parameter()]
-    [string]$OwnerThree = "Mathieu Guilbault"
+    [string]$OwnerThree = "Mathieu Guilbault",
+
+    [Parameter()]
+    [string]$GroupIdentity = "g.exch.CHURN-RedirectionToSalesForce"
 )
 
 Set-StrictMode -Version Latest
@@ -38,12 +41,38 @@ if (-not (Get-Module -ListAvailable -Name ExchangeOnlineManagement)) {
 
 Import-Module ExchangeOnlineManagement
 
-if (-not (Get-ConnectionInformation -ErrorAction SilentlyContinue)) {
+ $connection = Get-ConnectionInformation -ErrorAction SilentlyContinue
+
+if (-not $connection) {
     Connect-ExchangeOnline
+    $connection = Get-ConnectionInformation -ErrorAction SilentlyContinue
 }
 
 if ([string]::IsNullOrWhiteSpace($MyIdentity)) {
     $MyIdentity = [Environment]::GetEnvironmentVariable("USERPRINCIPALNAME")
+}
+
+if ([string]::IsNullOrWhiteSpace($MyIdentity) -and $connection) {
+    $activeConnection = @($connection)[0]
+
+    foreach ($propertyName in @("UserPrincipalName", "Account", "UserIdentity", "Identity", "UPN")) {
+        $property = $activeConnection.PSObject.Properties[$propertyName]
+        if ($property -and -not [string]::IsNullOrWhiteSpace([string]$property.Value)) {
+            $MyIdentity = [string]$property.Value
+            break
+        }
+    }
+
+    if ([string]::IsNullOrWhiteSpace($MyIdentity)) {
+        foreach ($property in $activeConnection.PSObject.Properties) {
+            $value = [string]$property.Value
+            if ($property.Name -match "User|Account|Principal|Identity" -and
+                $value -match "^[^@]+@[^@]+$") {
+                $MyIdentity = $value
+                break
+            }
+        }
+    }
 }
 
 if ([string]::IsNullOrWhiteSpace($MyIdentity)) {
@@ -62,6 +91,28 @@ function Resolve-RecipientIdentity {
     $recipient = Get-Recipient -Identity $Identity -ErrorAction SilentlyContinue |
         Select-Object -First 1
 
+    if (-not $recipient -and $Identity -match '^([^@]+)@lectra33\.onmicrosoft\.com$') {
+        $lectraIdentity = "$($Matches[1])@lectra.com"
+        $recipient = Get-Recipient -Identity $lectraIdentity -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+    }
+
+    if (-not $recipient -and $Identity -notmatch '@') {
+        $escapedIdentity = $Identity.Replace("'", "''")
+        $recipient = Get-Recipient `
+            -Filter "DisplayName -eq '$escapedIdentity'" `
+            -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+    }
+
+    if (-not $recipient -and $Identity -notmatch '@') {
+        $recipient = Get-Recipient `
+            -Anr $Identity `
+            -ErrorAction SilentlyContinue |
+            Where-Object { $_.RecipientType -match "UserMailbox|MailUser" } |
+            Select-Object -First 1
+    }
+
     if (-not $recipient) {
         throw "Impossible de resoudre $Description ""$Identity""."
     }
@@ -76,9 +127,22 @@ $ownerRecipients = @(
 )
 $myRecipient = Resolve-RecipientIdentity -Identity $MyIdentity -Description "votre identite"
 
+$unifiedGroup = Get-UnifiedGroup -Identity $GroupIdentity -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+
+if (-not $unifiedGroup) {
+    $distributionGroup = Get-DistributionGroup -Identity $GroupIdentity -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+}
+
+if (-not $unifiedGroup -and -not $distributionGroup) {
+    throw "Impossible de resoudre le groupe ""$GroupIdentity""."
+}
+
 $mailboxes = @(
     [PSCustomObject]@{ Name = "Churn Vietnam"; Alias = "churn.vietnam"; SmtpAddress = "churn.vietnam@lectra.com" }
-    [PSCustomObject]@{ Name = "Churn Japan"; Alias = "churn.japan"; SmtpAddress = "churn.japan@lectra.com" }
+<#
+ # {    [PSCustomObject]@{ Name = "Churn Japan"; Alias = "churn.japan"; SmtpAddress = "churn.japan@lectra.com" }
     [PSCustomObject]@{ Name = "Churn China"; Alias = "churn.china"; SmtpAddress = "churn.china@lectra.com" }
     [PSCustomObject]@{ Name = "Churn Korea"; Alias = "churn.korea"; SmtpAddress = "churn.korea@lectra.com" }
     [PSCustomObject]@{ Name = "Churn India"; Alias = "churn.india"; SmtpAddress = "churn.india@lectra.com" }
@@ -89,7 +153,8 @@ $mailboxes = @(
     [PSCustomObject]@{ Name = "Churn Germany & Eastern Europe"; Alias = "churn.germany-easterneurope"; SmtpAddress = "churn.germany-easterneurope@lectra.com" }
     [PSCustomObject]@{ Name = "Churn Northern Europe"; Alias = "churn.northerneurope"; SmtpAddress = "churn.northerneurope@lectra.com" }
     [PSCustomObject]@{ Name = "Churn Iberia"; Alias = "churn.iberia"; SmtpAddress = "churn.iberia@lectra.com" }
-    [PSCustomObject]@{ Name = "Churn EMEA"; Alias = "churn.emea"; SmtpAddress = "churn.emea@lectra.com" }
+    [PSCustomObject]@{ Name = "Churn EMEA"; Alias = "churn.emea"; SmtpAddress = "churn.emea@lectra.com" }:Enter a comment or description}
+#>
 )
 
 $results = foreach ($mailboxInfo in $mailboxes) {
@@ -144,26 +209,46 @@ $results = foreach ($mailboxInfo in $mailboxes) {
         }
     }
 
-    foreach ($owner in $ownerRecipients) {
-        if ($PSCmdlet.ShouldProcess("$($mailboxInfo.SmtpAddress) -> $($owner.PrimarySmtpAddress)", "Attribuer SendAs et SendOnBehalf")) {
-            $sendAsPermission = Get-RecipientPermission `
-                -Identity $mailbox.ExternalDirectoryObjectId `
-                -Trustee $owner.PrimarySmtpAddress `
+    if ($PSCmdlet.ShouldProcess("$($mailboxInfo.SmtpAddress)", "Ajouter au groupe $GroupIdentity")) {
+        if ($unifiedGroup) {
+            $members = Get-UnifiedGroupLinks `
+                -Identity $unifiedGroup.ExternalDirectoryObjectId `
+                -LinkType Members `
                 -ErrorAction SilentlyContinue
 
-            if (-not $sendAsPermission -or $sendAsPermission.AccessRights -notcontains "SendAs") {
-                Add-RecipientPermission `
-                    -Identity $mailbox.ExternalDirectoryObjectId `
-                    -Trustee $owner.PrimarySmtpAddress `
-                    -AccessRights SendAs `
-                    -Confirm:$false `
-                    -ErrorAction Stop | Out-Null
-            }
+            $isMember = $members |
+                Where-Object {
+                    $_.ExternalDirectoryObjectId -eq $mailbox.ExternalDirectoryObjectId -or
+                    $_.PrimarySmtpAddress -eq $mailboxInfo.SmtpAddress
+                } |
+                Select-Object -First 1
 
-            Set-Mailbox `
-                -Identity $mailbox.ExternalDirectoryObjectId `
-                -GrantSendOnBehalfTo @{ Add = $owner.PrimarySmtpAddress } `
-                -ErrorAction Stop
+            if (-not $isMember) {
+                Add-UnifiedGroupLinks `
+                    -Identity $unifiedGroup.ExternalDirectoryObjectId `
+                    -LinkType Members `
+                    -Links $mailbox.ExternalDirectoryObjectId `
+                    -ErrorAction Stop
+            }
+        }
+        else {
+            $members = Get-DistributionGroupMember `
+                -Identity $distributionGroup.ExternalDirectoryObjectId `
+                -ErrorAction SilentlyContinue
+
+            $isMember = $members |
+                Where-Object {
+                    $_.ExternalDirectoryObjectId -eq $mailbox.ExternalDirectoryObjectId -or
+                    $_.PrimarySmtpAddress -eq $mailboxInfo.SmtpAddress
+                } |
+                Select-Object -First 1
+
+            if (-not $isMember) {
+                Add-DistributionGroupMember `
+                    -Identity $distributionGroup.ExternalDirectoryObjectId `
+                    -Member $mailbox.ExternalDirectoryObjectId `
+                    -ErrorAction Stop
+            }
         }
     }
 
@@ -177,7 +262,7 @@ $results = foreach ($mailboxInfo in $mailboxes) {
     [PSCustomObject]@{
         Mailbox = $mailboxInfo.SmtpAddress
         Status = "OK"
-        Details = "Proprietaires: 3; acces complet: 1; reception interne authentifiee"
+        Details = "Proprietaires: 3; acces complet: 1; groupe: $GroupIdentity; reception interne authentifiee"
     }
 }
 
