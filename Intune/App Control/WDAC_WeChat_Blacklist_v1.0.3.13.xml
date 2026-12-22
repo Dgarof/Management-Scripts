@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <SiPolicy xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="urn:schemas-microsoft-com:sipolicy" PolicyType="Base Policy">
-  <VersionEx>1.0.3.14</VersionEx>
+  <VersionEx>1.0.3.15</VersionEx>
   <PlatformID>{2E07F7E4-194C-4D20-B7C9-6F44A6C5A234}</PlatformID>
   <PolicyID>{D83A7C52-0F9E-4B61-8D2A-6E715A3C94B1}</PolicyID>
   <BasePolicyID>{D83A7C52-0F9E-4B61-8D2A-6E715A3C94B1}</BasePolicyID>
@@ -38,6 +38,7 @@
     <Deny ID="ID_DENY_A_5" FriendlyName="Deny WeChat Microsoft Store 64-bit install path" FilePath="C:\Program Files\Tencent\WeChat\*" />
     <Deny ID="ID_DENY_A_6" FriendlyName="Deny WeChat user 32-bit install path" FilePath="C:\Users\*\AppData\Local\Tencent\WeChat\*" />
     <Deny ID="ID_DENY_A_7" FriendlyName="Deny WeChat user 64-bit install path" FilePath="C:\Users\*\AppData\Local\Programs\WeChat\*" />
+    <Deny ID="ID_DENY_A_8" FriendlyName="Deny WeChat roaming profile install path" FilePath="C:\Users\*\AppData\Roaming\Tencent\WeChat\*" />
     <Allow ID="ID_ALLOW_A_1" FileName="*" />
     <Allow ID="ID_ALLOW_A_2" FileName="*" />
   </FileRules>
@@ -62,6 +63,7 @@
           <FileRuleRef RuleID="ID_DENY_A_5" />
           <FileRuleRef RuleID="ID_DENY_A_6" />
           <FileRuleRef RuleID="ID_DENY_A_7" />
+          <FileRuleRef RuleID="ID_DENY_A_8" />
           <FileRuleRef RuleID="ID_ALLOW_A_2" />
         </FileRulesRef>
       </ProductSigners>
