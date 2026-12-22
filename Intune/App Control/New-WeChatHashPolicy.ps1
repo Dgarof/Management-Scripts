@@ -30,7 +30,33 @@ foreach ($profile in Get-ChildItem -Path "$env:SystemDrive\Users" -Directory -Er
         Join-Path $profile.FullName "AppData\Local\Tencent\WeChat"
         Join-Path $profile.FullName "AppData\Local\Programs\WeChat"
     )
+
+    foreach ($root in @(
+        (Join-Path $profile.FullName "AppData\Roaming\Tencent"),
+        (Join-Path $profile.FullName "AppData\Local\Tencent")
+    )) {
+        if (Test-Path -LiteralPath $root) {
+            $allScanPaths += @(
+                Get-ChildItem -Path $root -Directory -Recurse -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -match 'WeChat|Weixin' } |
+                    Select-Object -ExpandProperty FullName
+            )
+        }
+    }
 }
+
+$allScanPaths += @(
+    Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.ExecutablePath -and (
+                $_.ExecutablePath -match '\\(WeChat|Tencent|Weixin)' -or
+                $_.Name -match '^(WeChat|Weixin)'
+            )
+        } |
+        ForEach-Object {
+            Split-Path -Path $_.ExecutablePath -Parent
+        }
+)
 
 $existingPaths = @(
     $allScanPaths |
@@ -80,5 +106,7 @@ Write-Output "Scanned folders:"
 $existingPaths | ForEach-Object { Write-Output $_ }
 
 foreach ($temporaryPolicy in $temporaryPolicies) {
-    Remove-Item -LiteralPath $temporaryPolicy -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $temporaryPolicy) {
+        Remove-Item -LiteralPath $temporaryPolicy -Force -ErrorAction SilentlyContinue
+    }
 }
