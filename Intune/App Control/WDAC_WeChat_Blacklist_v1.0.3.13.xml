@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <SiPolicy xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="urn:schemas-microsoft-com:sipolicy" PolicyType="Base Policy">
-  <VersionEx>1.0.3.13</VersionEx>
+  <VersionEx>1.0.3.14</VersionEx>
   <PlatformID>{2E07F7E4-194C-4D20-B7C9-6F44A6C5A234}</PlatformID>
   <PolicyID>{D83A7C52-0F9E-4B61-8D2A-6E715A3C94B1}</PolicyID>
   <BasePolicyID>{D83A7C52-0F9E-4B61-8D2A-6E715A3C94B1}</BasePolicyID>
