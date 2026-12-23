@@ -4,12 +4,15 @@ param(
         "${env:ProgramFiles(x86)}\Tencent\WeChat",
         "$env:LOCALAPPDATA\Tencent\WeChat",
         "$env:LOCALAPPDATA\Programs\WeChat",
-        "$env:APPDATA\Tencent\WeChat"
+        "$env:APPDATA\Tencent\WeChat",
+        "$env:APPDATA\Tencent\xwechat",
+        "$env:ProgramFiles\Tencent\Weixin",
+        "${env:ProgramFiles(x86)}\Tencent\Weixin"
     ),
 
-    [string]$BaseXml = "$PSScriptRoot\WDAC_WeChat_Blacklist_v1.0.3.13.xml",
-    [string]$OutputXml = "$PSScriptRoot\WDAC_WeChat_Blacklist_Hash_v1.0.3.15.xml",
-    [string]$OutputCip = "$PSScriptRoot\WDAC_WeChat_Blacklist_Hash_v1.0.3.15.cip"
+    [string]$BaseXml = "$PSScriptRoot\WDAC_WeChat_Hash_Enforcement.xml",
+    [string]$OutputXml = "$PSScriptRoot\WDAC_WeChat_Hash_Enforcement.xml",
+    [string]$OutputCip = "$PSScriptRoot\WDAC_WeChat_Hash_Enforcement.cip"
 )
 
 $ErrorActionPreference = "Stop"

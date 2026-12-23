@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <SiPolicy xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="urn:schemas-microsoft-com:sipolicy" PolicyType="Base Policy">
-  <VersionEx>1.0.3.17</VersionEx>
+  <VersionEx>1.0.3.18</VersionEx>
   <PlatformID>{2E07F7E4-194C-4D20-B7C9-6F44A6C5A234}</PlatformID>
   <PolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</PolicyID>
   <BasePolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</BasePolicyID>
@@ -39,6 +39,14 @@
     <Deny ID="ID_DENY_H_9" FriendlyName="Deny crashpad_handler.exe SHA256" Hash="46C6A35D4B238BF283EB49E48F33D129C2F23B2FEDE836FD46BDC36289D62538" />
     <Deny ID="ID_DENY_H_10" FriendlyName="Deny Uninstall.exe SHA1" Hash="05A9F9DB0E78722D8A3ACB4F16A1E2C946359192" />
     <Deny ID="ID_DENY_H_11" FriendlyName="Deny Uninstall.exe SHA256" Hash="714C92833A62026584626C736CBD66B7093D6AB909E6A92D2BC8EB24B2AB95B1" />
+    <Deny ID="ID_DENY_H_12" FriendlyName="Deny WeChatAppEx.exe SHA1" Hash="12FA56463DF9F53B09E68C1DF238B7793789B3A6" />
+    <Deny ID="ID_DENY_H_13" FriendlyName="Deny WeChatAppEx.exe SHA256" Hash="5742C804D94264800271874816BB2CA35BB927DBC631A78977E6F94360E6FAEF" />
+    <Deny ID="ID_DENY_H_14" FriendlyName="Deny AndrowsInstaller.exe SHA1" Hash="49351E32B6082CDEF9891E054470EC5D0C64D115" />
+    <Deny ID="ID_DENY_H_15" FriendlyName="Deny AndrowsInstaller.exe SHA256" Hash="E4EF89E54BB20340B2A57773A57AA13858157DFE6B2BFFBD127623EDA58A7C22" />
+    <Deny ID="ID_DENY_H_16" FriendlyName="Deny env_detect.exe SHA1" Hash="991816E1ABD7F11ADB77F3BB35CF6DC3010808B6" />
+    <Deny ID="ID_DENY_H_17" FriendlyName="Deny env_detect.exe SHA256" Hash="C6704C98C7696D9FA27393EA60580D7BFEF13A4F2BFA81DCC19646FA0D94D308" />
+    <Deny ID="ID_DENY_H_18" FriendlyName="Deny WxgameDaemon.exe SHA1" Hash="473373F236FCA162F1766ADCF976FC7CE7AA32C5" />
+    <Deny ID="ID_DENY_H_19" FriendlyName="Deny WxgameDaemon.exe SHA256" Hash="F85CB83F32F5A77347DA3D2736365F656F629334792AF45A61417294F488C7B7" />
     <Allow ID="ID_ALLOW_A_1" FileName="*" />
     <Allow ID="ID_ALLOW_A_2" FileName="*" />
   </FileRules>
@@ -67,6 +75,14 @@
           <FileRuleRef RuleID="ID_DENY_H_9" />
           <FileRuleRef RuleID="ID_DENY_H_10" />
           <FileRuleRef RuleID="ID_DENY_H_11" />
+          <FileRuleRef RuleID="ID_DENY_H_12" />
+          <FileRuleRef RuleID="ID_DENY_H_13" />
+          <FileRuleRef RuleID="ID_DENY_H_14" />
+          <FileRuleRef RuleID="ID_DENY_H_15" />
+          <FileRuleRef RuleID="ID_DENY_H_16" />
+          <FileRuleRef RuleID="ID_DENY_H_17" />
+          <FileRuleRef RuleID="ID_DENY_H_18" />
+          <FileRuleRef RuleID="ID_DENY_H_19" />
           <FileRuleRef RuleID="ID_ALLOW_A_2" />
         </FileRulesRef>
       </ProductSigners>
