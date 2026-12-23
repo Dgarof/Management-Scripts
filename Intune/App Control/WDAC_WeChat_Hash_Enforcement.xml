@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <SiPolicy xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="urn:schemas-microsoft-com:sipolicy" PolicyType="Base Policy">
-  <VersionEx>1.0.3.16</VersionEx>
+  <VersionEx>1.0.3.17</VersionEx>
   <PlatformID>{2E07F7E4-194C-4D20-B7C9-6F44A6C5A234}</PlatformID>
   <PolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</PolicyID>
   <BasePolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</BasePolicyID>
@@ -19,6 +19,9 @@
     </Rule>
     <Rule>
       <Option>Required:Enforce Store Applications</Option>
+    </Rule>
+    <Rule>
+      <Option>Disabled:Script Enforcement</Option>
     </Rule>
   </Rules>
   <EKUs />
