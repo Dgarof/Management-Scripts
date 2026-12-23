@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SiPolicy xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="urn:schemas-microsoft-com:sipolicy" PolicyType="Base Policy">
+  <VersionEx>1.0.3.16</VersionEx>
+  <PlatformID>{2E07F7E4-194C-4D20-B7C9-6F44A6C5A234}</PlatformID>
+  <PolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</PolicyID>
+  <BasePolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</BasePolicyID>
+  <Rules>
+    <Rule>
+      <Option>Enabled:Unsigned System Integrity Policy</Option>
+    </Rule>
+    <Rule>
+      <Option>Enabled:Advanced Boot Options Menu</Option>
+    </Rule>
+    <Rule>
+      <Option>Enabled:UMCI</Option>
+    </Rule>
+    <Rule>
+      <Option>Enabled:Update Policy No Reboot</Option>
+    </Rule>
+    <Rule>
+      <Option>Required:Enforce Store Applications</Option>
+    </Rule>
+  </Rules>
+  <EKUs />
+  <FileRules>
+    <Allow ID="ID_ALLOW_PFN_0" FriendlyName="Allow all packaged apps (PFN wildcard)" PackageFamilyName="*" MinimumFileVersion="0.0.0.0" />
+    <Deny ID="ID_DENY_H_0" FriendlyName="Deny Weixin.exe SHA1" Hash="693898E2468B89848F3B0089E8D8535F0B0AFE72" />
+    <Deny ID="ID_DENY_H_1" FriendlyName="Deny Weixin.exe SHA256" Hash="712A83D4612A61DE067F24FFA6C0F17186418E55E78D501C44620A596FF229AA" />
+    <Deny ID="ID_DENY_H_2" FriendlyName="Deny WeixinExt.exe SHA1" Hash="F18C194D20B006822FEFE55C88A928838218D38F" />
+    <Deny ID="ID_DENY_H_3" FriendlyName="Deny WeixinExt.exe SHA256" Hash="7FDF604EBDB528B60A660827F4CCB0DAE5568A01D7A6E1EAF9FEEA35593372C4" />
+    <Deny ID="ID_DENY_H_4" FriendlyName="Deny WeixinUpdate.exe SHA1" Hash="0B73801B9B7FC16815AD82FB1CD3070616D59183" />
+    <Deny ID="ID_DENY_H_5" FriendlyName="Deny WeixinUpdate.exe SHA256" Hash="B4A411B766FDCDA3BE4E39772FF5FF1EE97BA0C51A985CB609B7135ECF4B02BC" />
+    <Deny ID="ID_DENY_H_6" FriendlyName="Deny WetypeInstaller.exe SHA1" Hash="205E017499F6D51D2F6F6211A9441B9A00FC22D7" />
+    <Deny ID="ID_DENY_H_7" FriendlyName="Deny WetypeInstaller.exe SHA256" Hash="7EFC5EDFC1D6C71979D377DAF4C487A4BCCC8AE0F16173DC3230A829E1F855C5" />
+    <Deny ID="ID_DENY_H_8" FriendlyName="Deny crashpad_handler.exe SHA1" Hash="F8867ECCF71E316536E2D315913122FDDF252BEA" />
+    <Deny ID="ID_DENY_H_9" FriendlyName="Deny crashpad_handler.exe SHA256" Hash="46C6A35D4B238BF283EB49E48F33D129C2F23B2FEDE836FD46BDC36289D62538" />
+    <Deny ID="ID_DENY_H_10" FriendlyName="Deny Uninstall.exe SHA1" Hash="05A9F9DB0E78722D8A3ACB4F16A1E2C946359192" />
+    <Deny ID="ID_DENY_H_11" FriendlyName="Deny Uninstall.exe SHA256" Hash="714C92833A62026584626C736CBD66B7093D6AB909E6A92D2BC8EB24B2AB95B1" />
+    <Allow ID="ID_ALLOW_A_1" FileName="*" />
+    <Allow ID="ID_ALLOW_A_2" FileName="*" />
+  </FileRules>
+  <Signers />
+  <SigningScenarios>
+    <SigningScenario ID="ID_SIGNINGSCENARIO_DRIVERS_1" FriendlyName="Driver Signing" Value="131">
+      <ProductSigners>
+        <FileRulesRef>
+          <FileRuleRef RuleID="ID_ALLOW_A_1" />
+        </FileRulesRef>
+      </ProductSigners>
+    </SigningScenario>
+    <SigningScenario ID="ID_SIGNINGSCENARIO_WINDOWS" FriendlyName="Windows Signing" Value="12">
+      <ProductSigners>
+        <FileRulesRef>
+          <FileRuleRef RuleID="ID_ALLOW_PFN_0" />
+          <FileRuleRef RuleID="ID_DENY_H_0" />
+          <FileRuleRef RuleID="ID_DENY_H_1" />
+          <FileRuleRef RuleID="ID_DENY_H_2" />
+          <FileRuleRef RuleID="ID_DENY_H_3" />
+          <FileRuleRef RuleID="ID_DENY_H_4" />
+          <FileRuleRef RuleID="ID_DENY_H_5" />
+          <FileRuleRef RuleID="ID_DENY_H_6" />
+          <FileRuleRef RuleID="ID_DENY_H_7" />
+          <FileRuleRef RuleID="ID_DENY_H_8" />
+          <FileRuleRef RuleID="ID_DENY_H_9" />
+          <FileRuleRef RuleID="ID_DENY_H_10" />
+          <FileRuleRef RuleID="ID_DENY_H_11" />
+          <FileRuleRef RuleID="ID_ALLOW_A_2" />
+        </FileRulesRef>
+      </ProductSigners>
+    </SigningScenario>
+  </SigningScenarios>
+  <UpdatePolicySigners />
+  <CiSigners />
+  <HvciOptions>0</HvciOptions>
+  <Settings>
+    <Setting Provider="PolicyInfo" Key="Information" ValueName="Name">
+      <Value>
+        <String>WDAC_WeChat_Hash_Enforcement.xml</String>
+      </Value>
+    </Setting>
+    <Setting Provider="PolicyInfo" Key="Information" ValueName="Id">
+      <Value>
+        <String>022422</String>
+      </Value>
+    </Setting>
+  </Settings>
+</SiPolicy>
