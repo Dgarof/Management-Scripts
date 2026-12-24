@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <SiPolicy xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="urn:schemas-microsoft-com:sipolicy" PolicyType="Base Policy">
-  <VersionEx>1.0.3.20</VersionEx>
+  <VersionEx>1.0.3.21</VersionEx>
   <PlatformID>{2E07F7E4-194C-4D20-B7C9-6F44A6C5A234}</PlatformID>
   <PolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</PolicyID>
   <BasePolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</BasePolicyID>
@@ -27,6 +27,7 @@
   <EKUs />
   <FileRules>
     <Allow ID="ID_ALLOW_PFN_0" FriendlyName="Allow all packaged apps (PFN wildcard)" PackageFamilyName="*" MinimumFileVersion="0.0.0.0" />
+    <Deny ID="ID_DENY_P_0" FriendlyName="Deny Weixin.exe by path" FilePath="C:\Programmes\Tencent\weixin.exe" />
     <Deny ID="ID_DENY_H_0" FriendlyName="Deny Weixin.exe SHA1" Hash="693898E2468B89848F3B0089E8D8535F0B0AFE72" />
     <Deny ID="ID_DENY_H_1" FriendlyName="Deny Weixin.exe SHA256" Hash="712A83D4612A61DE067F24FFA6C0F17186418E55E78D501C44620A596FF229AA" />
     <Deny ID="ID_DENY_H_2" FriendlyName="Deny WeixinExt.exe SHA1" Hash="F18C194D20B006822FEFE55C88A928838218D38F" />
@@ -63,6 +64,7 @@
       <ProductSigners>
         <FileRulesRef>
           <FileRuleRef RuleID="ID_ALLOW_PFN_0" />
+          <FileRuleRef RuleID="ID_DENY_P_0" />
           <FileRuleRef RuleID="ID_DENY_H_0" />
           <FileRuleRef RuleID="ID_DENY_H_1" />
           <FileRuleRef RuleID="ID_DENY_H_2" />
