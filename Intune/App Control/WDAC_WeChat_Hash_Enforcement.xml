@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <SiPolicy xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="urn:schemas-microsoft-com:sipolicy" PolicyType="Base Policy">
-  <VersionEx>1.0.3.19</VersionEx>
+  <VersionEx>1.0.3.20</VersionEx>
   <PlatformID>{2E07F7E4-194C-4D20-B7C9-6F44A6C5A234}</PlatformID>
   <PolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</PolicyID>
   <BasePolicyID>{9F2D7B4A-3C61-4E78-A125-11D8C6F0A7B3}</BasePolicyID>
@@ -27,17 +27,6 @@
   <EKUs />
   <FileRules>
     <Allow ID="ID_ALLOW_PFN_0" FriendlyName="Allow all packaged apps (PFN wildcard)" PackageFamilyName="*" MinimumFileVersion="0.0.0.0" />
-    <FileAttrib ID="ID_FILEATTRIB_F_0" FriendlyName="Deny WeChat executable" FileName="WeChat.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_1" FriendlyName="Deny WeChat AppEx executable" FileName="WeChatAppEx.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_2" FriendlyName="Deny Weixin executable" FileName="Weixin.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_3" FriendlyName="Deny Weixin extension executable" FileName="WeixinExt.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_4" FriendlyName="Deny Weixin updater executable" FileName="WeixinUpdate.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_5" FriendlyName="Deny Weixin installer executable" FileName="WetypeInstaller.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_6" FriendlyName="Deny Weixin crash handler executable" FileName="crashpad_handler.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_7" FriendlyName="Deny Weixin uninstaller executable" FileName="Uninstall.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_8" FriendlyName="Deny Weixin Android installer executable" FileName="AndrowsInstaller.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_9" FriendlyName="Deny Weixin environment detector executable" FileName="env_detect.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
-    <FileAttrib ID="ID_FILEATTRIB_F_10" FriendlyName="Deny Weixin game daemon executable" FileName="WxgameDaemon.exe" MinimumFileVersion="0.0.0.0" MaximumFileVersion="65535.65535.65535.65535" />
     <Deny ID="ID_DENY_H_0" FriendlyName="Deny Weixin.exe SHA1" Hash="693898E2468B89848F3B0089E8D8535F0B0AFE72" />
     <Deny ID="ID_DENY_H_1" FriendlyName="Deny Weixin.exe SHA256" Hash="712A83D4612A61DE067F24FFA6C0F17186418E55E78D501C44620A596FF229AA" />
     <Deny ID="ID_DENY_H_2" FriendlyName="Deny WeixinExt.exe SHA1" Hash="F18C194D20B006822FEFE55C88A928838218D38F" />
@@ -61,23 +50,7 @@
     <Allow ID="ID_ALLOW_A_1" FileName="*" />
     <Allow ID="ID_ALLOW_A_2" FileName="*" />
   </FileRules>
-  <Signers>
-    <Signer Name="Tencent Technology" ID="ID_SIGNER_S_0">
-      <CertRoot Type="TBS" Value="84BDC82E2F2A7F7AAA782667DAC556FFCB2B33240C1F9C0A00A3264526A98332" />
-      <CertPublisher Value="Tencent Technology (Shenzhen) Company Limited" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_0" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_1" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_2" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_3" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_4" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_5" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_6" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_7" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_8" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_9" />
-      <FileAttribRef RuleID="ID_FILEATTRIB_F_10" />
-    </Signer>
-  </Signers>
+  <Signers />
   <SigningScenarios>
     <SigningScenario ID="ID_SIGNINGSCENARIO_DRIVERS_1" FriendlyName="Driver Signing" Value="131">
       <ProductSigners>
@@ -88,9 +61,6 @@
     </SigningScenario>
     <SigningScenario ID="ID_SIGNINGSCENARIO_WINDOWS" FriendlyName="Windows Signing" Value="12">
       <ProductSigners>
-        <DeniedSigners>
-          <DeniedSigner SignerId="ID_SIGNER_S_0" />
-        </DeniedSigners>
         <FileRulesRef>
           <FileRuleRef RuleID="ID_ALLOW_PFN_0" />
           <FileRuleRef RuleID="ID_DENY_H_0" />
@@ -119,9 +89,7 @@
     </SigningScenario>
   </SigningScenarios>
   <UpdatePolicySigners />
-  <CiSigners>
-    <CiSigner SignerId="ID_SIGNER_S_0" />
-  </CiSigners>
+  <CiSigners />
   <HvciOptions>0</HvciOptions>
   <Settings>
     <Setting Provider="PolicyInfo" Key="Information" ValueName="Name">
