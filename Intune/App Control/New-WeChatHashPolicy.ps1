@@ -97,6 +97,17 @@ Merge-CIPolicy `
     -PolicyPaths $policyPaths `
     -ErrorAction Stop
 
+[xml]$outputPolicy = Get-Content -LiteralPath $OutputXml -Raw
+$versionNode = $outputPolicy.SiPolicy.VersionEx
+$versionParts = $versionNode.Split(".")
+if ($versionParts.Count -ne 4) {
+    throw "Invalid WDAC policy version: $versionNode"
+}
+$revision = [int]$versionParts[3] + 1
+$versionParts[3] = $revision.ToString()
+$outputPolicy.SiPolicy.VersionEx = $versionParts -join "."
+$outputPolicy.Save($OutputXml)
+
 ConvertFrom-CIPolicy `
     -XmlFilePath $OutputXml `
     -BinaryFilePath $OutputCip `
